@@ -26,14 +26,14 @@ namespace gb
 
     inline juce::StringArray typeNames()
     {
-        return { "Empty", "Reverse Ghost", "Stutter", "Shimmer", "Vocal Cloud", "Lo-Fi Throw" };
+        return { "Empty", "Reverse Reverb", "Stutter", "Shimmer", "Vocal Cloud", "Lo-Fi Throw" };
     }
 
     inline juce::StringArray knobLabels (int type)
     {
         switch (type)
         {
-            case 1: return { "Length", "Size",   "Feedback", "Filter", "Pitch"   };
+            case 1: return { "Tail",   "Size",   "Word",     "Tone",   "Pitch"   };
             case 2: return { "Rate",   "Decay",  "Gate",     "Jitter", "Pitch"   };
             case 3: return { "Pitch",  "Detune", "High Cut", "Level",  "Formant" };
             case 4: return { "Size",   "Amount", "Mod",      "Filter", "Detune"  };
