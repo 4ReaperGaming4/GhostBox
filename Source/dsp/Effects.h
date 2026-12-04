@@ -205,7 +205,7 @@ for (int ch = 0; ch < numCh; ++ch)
 {
 const float gA = (numCh > 1 && ch == 1) ? 0.35f : 0.65f;
 const float gB = (numCh > 1 && ch == 1) ? 0.65f : 0.35f;
-wet.addFrom (ch, 0, layerA, ch, 0,0, n, gA);
+wet.addFrom (ch, 0, layerA, ch, 0, n, gA);
 wet.addFrom (ch, 0, layerB, ch, 0, n, gB);
 }
  
