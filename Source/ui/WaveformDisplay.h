@@ -3,14 +3,15 @@
 
 namespace gb
 {
-    const juce::Colour cBg      { 0xff0e0f13 };
-    const juce::Colour cPanel   { 0xff17191f };
-    const juce::Colour cPanelHi { 0xff1f222b };
-    const juce::Colour cStroke  { 0xff2b2f3a };
+    const juce::Colour cBg      { 0xff0a0d1a };
+    const juce::Colour cPanel   { 0xff111628 };
+    const juce::Colour cPanelHi { 0xff1a2040 };
+    const juce::Colour cStroke  { 0xff2a3060 };
     const juce::Colour cText    { 0xffe6e8ef };
-    const juce::Colour cDim     { 0xff8b90a0 };
+    const juce::Colour cDim     { 0xff7a85a0 };
     const juce::Colour cAccent  { 0xff6b3fe7 };
-    const juce::Colour cAccent2 { 0xff35d1c4 };
+    const juce::Colour cAccent2 { 0xff00e5cc };
+    const juce::Colour cAmber   { 0xffffa500 };
 
     class WaveformDisplay : public juce::Component,
                             public juce::FileDragAndDropTarget,
@@ -56,7 +57,7 @@ namespace gb
             for (const auto& p : files)
                 if (p.endsWithIgnoreCase (".wav") || p.endsWithIgnoreCase (".aif")
                  || p.endsWithIgnoreCase (".aiff") || p.endsWithIgnoreCase (".flac")
-                 || p.endsWithIgnoreCase (".mp3") || p.endsWithIgnoreCase (".ogg"))
+                 || p.endsWithIgnoreCase (".mp3")  || p.endsWithIgnoreCase (".ogg"))
                     return true;
             return false;
         }
@@ -75,54 +76,65 @@ namespace gb
 
         void paint (juce::Graphics& g) override
         {
-            auto r = getLocalBounds().toFloat().reduced (1.0f);
-            g.setColour (hover ? cPanelHi : cPanel);
-            g.fillRoundedRectangle (r, 6.0f);
-            g.setColour (hover ? cAccent : cStroke);
-            g.drawRoundedRectangle (r, 6.0f, hover ? 2.0f : 1.0f);
+            auto r = getLocalBounds().toFloat();
 
-            auto wave = r.reduced (10.0f, 14.0f);
+            g.setColour (hover ? cPanelHi.brighter (0.1f) : cPanel);
+            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (hover ? cAccent2 : cStroke);
+            g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, hover ? 1.5f : 1.0f);
 
             if (sourceThumb.getTotalLength() <= 0.0)
             {
                 g.setColour (cDim);
-                g.setFont (juce::Font (juce::FontOptions (14.0f)));
-                g.drawText ("Drop a vocal here (WAV / AIFF / FLAC) or click to browse",
-                            wave, juce::Justification::centred);
+                g.setFont (juce::Font (juce::FontOptions (13.0f)));
+                g.drawText ("Drop a vocal here or click IMPORT",
+                            getLocalBounds(), juce::Justification::centred);
                 return;
             }
 
-            g.setColour (cDim.withAlpha (0.45f));
-            sourceThumb.drawChannels (g, wave.toNearestInt(), 0.0,
-                                      sourceThumb.getTotalLength(), 0.9f);
+            auto wave = getLocalBounds().reduced (8, 6);
+            const int half = wave.getHeight() / 2;
+
+            // L channel
+            auto topHalf = wave.removeFromTop (half).reduced (0, 2);
+            g.setColour (cAccent2.withAlpha (0.9f));
+            sourceThumb.drawChannel (g, topHalf, 0.0, sourceThumb.getTotalLength(), 0, 0.9f);
+
+            // R channel
+            auto botHalf = wave.reduced (0, 2);
+            sourceThumb.drawChannel (g, botHalf, 0.0, sourceThumb.getTotalLength(), 1, 0.9f);
 
             if (renderThumb.getTotalLength() > 0.0)
             {
-                g.setColour (cAccent2.withAlpha (0.85f));
-                renderThumb.drawChannels (g, wave.toNearestInt(), 0.0,
-                                          renderThumb.getTotalLength(), 0.9f);
+                g.setColour (cAmber.withAlpha (0.7f));
+                renderThumb.drawChannels (g, getLocalBounds().reduced (8, 6),
+                                          0.0, renderThumb.getTotalLength(), 0.9f);
             }
 
             if (playhead >= 0.0 && playhead <= 1.0)
             {
-                const float x = wave.getX() + (float) playhead * wave.getWidth();
-                g.setColour (juce::Colours::white.withAlpha (0.9f));
-                g.fillRect (x, wave.getY(), 1.5f, wave.getHeight());
+                const auto full = getLocalBounds().reduced (8, 0);
+                const float x = full.getX() + (float) playhead * full.getWidth();
+                g.setColour (cAmber);
+                g.fillRect (x, (float) full.getY(), 1.5f, (float) full.getHeight());
             }
 
             if (progress > 0.0f && progress < 1.0f)
             {
-                auto bar = r.removeFromBottom (5.0f).reduced (8.0f, 1.0f);
+                auto bar = getLocalBounds().removeFromBottom (4).reduced (8, 0);
                 g.setColour (cStroke);
-                g.fillRoundedRectangle (bar, 2.0f);
+                g.fillRect (bar);
                 g.setColour (cAccent);
-                g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * progress), 2.0f);
+                g.fillRect (bar.withWidth ((int) (bar.getWidth() * progress)));
             }
 
-            g.setColour (cDim);
-            g.setFont (juce::Font (juce::FontOptions (11.0f)));
-            g.drawText (fileName, getLocalBounds().reduced (12, 5),
-                        juce::Justification::topLeft);
+            if (fileName.isNotEmpty())
+            {
+                g.setColour (cDim);
+                g.setFont (juce::Font (juce::FontOptions (10.0f)));
+                g.drawText (fileName, getLocalBounds().reduced (10, 3),
+                            juce::Justification::topLeft);
+            }
         }
 
     private:
@@ -133,6 +145,6 @@ namespace gb
         juce::String fileName;
         double playhead = -1.0;
         float  progress = 0.0f;
-        bool   hover = false;
+        bool   hover    = false;
     };
 }
