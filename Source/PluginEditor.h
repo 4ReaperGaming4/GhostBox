@@ -1,13 +1,27 @@
 #pragma once
 #include "PluginProcessor.h"
 #include "ui/WaveformDisplay.h"
+#include <BinaryData.h>
+
+class GhostLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    GhostLookAndFeel();
+    void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h,
+                           float sliderPos, float startAngle, float endAngle,
+                           juce::Slider&) override;
+    void drawComboBox (juce::Graphics&, int w, int h, bool, int, int, int, int,
+                       juce::ComboBox&) override;
+    void drawButtonBackground (juce::Graphics&, juce::Button&,
+                               const juce::Colour& bg, bool over, bool down) override;
+};
 
 class SlotStrip : public juce::Component
 {
 public:
     std::function<void (int, int)> onMove;
 
-    SlotStrip (juce::AudioProcessorValueTreeState& s, int index);
+    SlotStrip (juce::AudioProcessorValueTreeState& s, int index, GhostLookAndFeel& lnf);
     void paint (juce::Graphics&) override;
     void resized() override;
     void refreshLabels();
@@ -17,10 +31,11 @@ private:
     const int slot;
 
     juce::ComboBox   typeBox;
-    juce::TextButton bypassButton { "BYP" }, leftButton { "<" }, rightButton { ">" };
-    juce::Slider     mixKnob;
+    juce::TextButton bypassButton { "BYP" }, moreButton { "..." };
     std::array<juce::Slider, 5> macroKnobs;
     std::array<juce::Label, 5>  macroLabels;
+    juce::Slider     mixKnob;
+    juce::Label      mixLabel;
 
     using APVTS = juce::AudioProcessorValueTreeState;
     std::unique_ptr<APVTS::ComboBoxAttachment> typeAtt;
@@ -33,11 +48,9 @@ class ExportButton : public juce::TextButton
 {
 public:
     std::function<juce::File()> getFile;
-
     ExportButton() : juce::TextButton ("DRAG TO FL") {}
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp   (const juce::MouseEvent&) override;
-
 private:
     std::unique_ptr<juce::FileChooser> chooser;
     bool dragging = false;
@@ -59,10 +72,13 @@ private:
     void loadFile (const juce::File&);
 
     GhostBoxAudioProcessor& processor;
-    juce::LookAndFeel_V4 lnf;
+    GhostLookAndFeel lnf;
+
+    juce::Image bgImage;
 
     juce::Label titleLabel, statusLabel;
     gb::WaveformDisplay waveform;
+
     std::array<std::unique_ptr<SlotStrip>, gb::NumSlots> strips;
 
     juce::TextButton importButton { "IMPORT" }, renderButton { "RENDER" },
