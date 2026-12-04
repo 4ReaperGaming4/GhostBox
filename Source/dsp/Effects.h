@@ -85,60 +85,64 @@ namespace gb
         }
     }
 
-    inline OfflineResult doReverseGhost (const juce::AudioBuffer<float>& src, double sr,
-                                         float a, float b, float c, float d, float e)
+    // Classic reverse reverb riser:
+    // 1. pad the vocal with silence so the reverb tail can ring out fully
+    // 2. run it through 100% wet reverb
+    // 3. blend in some of the dry word (Word knob)
+    // 4. reverse the whole thing -> the reverb swells up into the reversed word
+    inline OfflineResult doReverseReverb (const juce::AudioBuffer<float>& src, double sr,
+                                          float a, float b, float c, float d, float e)
     {
         const int numCh = src.getNumChannels();
         const int n     = src.getNumSamples();
 
-        const float lengthSec = expMap (a, 0.08f, 3.0f);
-        const float room      = b;
-        const float fb        = c * 0.9f;
-        const float filt      = expMap (d, 500.0f, 18000.0f);
-        const float pitch     = bipolar (e, 24.0f);
-        const int   swell     = juce::jlimit (16, juce::jmax (16, n), (int) (lengthSec * sr));
+        const float tailSec = lin (a, 0.5f, 6.0f);
+        const float room    = lin (b, 0.5f, 1.0f);
+        const float wordLvl = c;
+        const float tone    = expMap (d, 500.0f, 18000.0f);
+        const float pitch   = bipolar (e, 24.0f);
 
-        juce::AudioBuffer<float> rev (numCh, n);
+        const int tail  = juce::jmax (1, (int) (tailSec * sr));
+        const int total = n + tail;
+
+        // Dry vocal followed by silence for the tail
+        juce::AudioBuffer<float> dry (numCh, total);
+        dry.clear();
         for (int ch = 0; ch < numCh; ++ch)
-            rev.copyFrom (ch, 0, src, ch, 0, n);
-        reverseBuffer (rev);
+            dry.copyFrom (ch, 0, src, ch, 0, n);
 
         if (std::abs (pitch) > 0.1f)
-            rev = pitchShift (rev, sr, pitch);
+            dry = pitchShift (dry, sr, pitch);
 
-        reverbBuffer (rev, sr, room, 1.0f);
+        // 100% wet reverb over the padded buffer, so the full tail is captured
+        juce::AudioBuffer<float> wet;
+        wet.makeCopyOf (dry);
+        reverbBuffer (wet, sr, room, 1.0f);
 
-        if (fb > 0.01f)
-        {
-            juce::AudioBuffer<float> second (numCh, n);
+        filterBuffer (wet, sr, 150.0f, true);
+        filterBuffer (wet, sr, tone, false);
+
+        // Match the reverb's loudness to the vocal
+        const float dryPeak = dry.getMagnitude (0, total);
+        const float wetPeak = wet.getMagnitude (0, total);
+        if (wetPeak > 1.0e-6f)
+            wet.applyGain (dryPeak / wetPeak);
+
+        // Smooth the end of the tail (it becomes the quiet start of the riser)
+        fadeOut (wet, tail / 2);
+
+        // Blend in the dry word
+        if (wordLvl > 0.001f)
             for (int ch = 0; ch < numCh; ++ch)
-                second.copyFrom (ch, 0, rev, ch, 0, n);
-            reverbBuffer (second, sr, room, 1.0f);
-            for (int ch = 0; ch < numCh; ++ch)
-                rev.addFrom (ch, 0, second, ch, 0, n, fb);
-        }
+                wet.addFrom (ch, 0, dry, ch, 0, total, wordLvl);
 
-        filterBuffer (rev, sr, filt, false);
-        reverseBuffer (rev);
+        // Flip it: reverb swells up into the reversed word
+        reverseBuffer (wet);
 
-        OfflineResult r;
-        r.preRoll = swell;
-        r.audio.setSize (numCh, n + swell);
-        r.audio.clear();
+        // Tiny fade at the very end to avoid a click
+        fadeOut (wet, (int) (0.005 * sr));
 
-        const int swellLen   = juce::jmin (swell, n);
-        const int swellStart = juce::jmax (0, n - swellLen);
-
-        for (int ch = 0; ch < numCh; ++ch)
-        {
-            r.audio.copyFrom (ch, swell - swellLen, rev, ch, swellStart, swellLen);
-            r.audio.addFrom  (ch, swell, src, ch, 0, n);
-            r.audio.addFrom  (ch, swell, rev, ch, 0, n, 0.4f);
-        }
-
-        fadeIn  (r.audio, juce::jmin (swell, (int) (0.05 * sr)));
-        fadeOut (r.audio, (int) (0.02 * sr));
-        return r;
+        return { std::move (wet), 0 };
     }
 
     inline OfflineResult doStutter (const juce::AudioBuffer<float>& src, double sr,
@@ -346,11 +350,11 @@ namespace gb
     {
         switch (type)
         {
-            case 1: return doReverseGhost (src, sr, a, b, c, d, e);
-            case 2: return doStutter      (src, sr, a, b, c, d, e);
-            case 3: return doShimmer      (src, sr, a, b, c, d, e);
-            case 4: return doVocalCloud   (src, sr, a, b, c, d, e);
-            case 5: return doLoFiThrow    (src, sr, a, b, c, d, e);
+            case 1: return doReverseReverb (src, sr, a, b, c, d, e);
+            case 2: return doStutter       (src, sr, a, b, c, d, e);
+            case 3: return doShimmer       (src, sr, a, b, c, d, e);
+            case 4: return doVocalCloud    (src, sr, a, b, c, d, e);
+            case 5: return doLoFiThrow     (src, sr, a, b, c, d, e);
             default: return { src, 0 };
         }
     }
