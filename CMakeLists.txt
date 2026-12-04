@@ -35,6 +35,9 @@ juce_add_plugin(GhostBox
     COPY_PLUGIN_AFTER_BUILD     FALSE
     VST3_CATEGORIES             Fx Delay)
 
+juce_add_binary_data(GhostBoxBinary
+    SOURCES Source/ui/ghostbox_bg.png)
+
 target_sources(GhostBox PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp)
@@ -51,6 +54,7 @@ target_compile_definitions(GhostBox PUBLIC
 
 target_link_libraries(GhostBox
     PRIVATE
+        GhostBoxBinary
         juce::juce_audio_basics
         juce::juce_audio_formats
         juce::juce_audio_processors
